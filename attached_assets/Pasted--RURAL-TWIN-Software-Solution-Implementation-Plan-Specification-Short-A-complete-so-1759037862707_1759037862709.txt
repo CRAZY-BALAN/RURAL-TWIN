@@ -1,0 +1,125 @@
+# RURAL-TWIN — Software Solution (Implementation Plan & Specification)
+
+> **Short:** A complete software-ready specification and implementation plan to build RURAL-TWIN: an offline-first, verifiable, time-series digital twin platform for Adarsh Gram development in SC-majority villages.
+
+---
+
+## Contents
+
+1. Executive summary
+2. System goals & non-functional requirements
+3. High-level architecture
+4. Functional modules & responsibilities
+5. Data model (core tables / JSON schema)
+6. REST API + WebSocket endpoints (spec)
+7. Offline mobile & kiosk sync protocol
+8. Edge ML & verification pipeline
+9. Adarsh-Score: scoring model & optimizer
+10. Dashboard & UI wireframes (screen list)
+11. Tech stack & third-party services
+12. Infrastructure, deployment & scaling
+13. Security, privacy & compliance
+14. Testing & QA strategy
+15. CI/CD, monitoring & observability
+16. Pilot rollout plan (3-village) — week-by-week
+17. Deliverables & milestones
+18. Rough effort & cost estimate (engineering)
+19. Developer prompt (Replit / starter repo)
+20. Next steps
+
+---
+
+## 1. Executive summary
+
+This document specifies the full software solution for RURAL-TWIN: an auditable, offline-capable, low-bandwidth platform that builds time-series digital twins for villages, enables verified reporting (SMS/USSD/IVR + mobile), supports edge verification (kiosk + drones + satellite hashes), computes an Adarsh-Score, and recommends optimized interventions under budget constraints.
+
+Intended users: district & block officials, frontline workers, community reporters, NGOs/CSR donors, and technical ops teams.
+
+Primary constraints: intermittent connectivity, limited device capabilities, minimal field training, low-cost hardware.
+
+## 2. System goals & non-functional requirements
+
+* **Offline-first**: mobile app + kiosk must operate without continuous internet; allow sync when possible.
+* **Low-bandwidth tolerant**: support SMS/USSD/IVR for reporting; minimal media transfer; use hashed evidence.
+* **Tamper-evident**: store cryptographic hashes of key artifacts in a lightweight permissioned ledger.
+* **Scalable**: pilot -> 100s -> 1,000s of villages.
+* **Privacy-preserving**: no central storage of sensitive PII; pseudonymize reporters.
+* **Secure**: role-based access control, encrypted transport & storage, audit logs.
+* **Cost-efficient**: inexpensive kiosk hardware and low-cost drone verification.
+
+## 3. High-level architecture
+
+```
+[Field Reporter Devices] <=> [Kiosk Edge Node (Raspberry Pi)] <=> (Opportunistic Sync)
+                                          |
+                          [Edge ML verification queue]
+                                          |
+                       (Periodic Sync) to Backend API
+                                          |
+         [Backend: API + Time-Series DB + Object Store + Ledger]
+                                          |
+                              [Decision Engine]
+                                          |
+                        [Dashboard / Admin Portal]
+                                          |
+                    [Donor/CSR Portal (optional)]
+```
+
+Components:
+
+* Field Reporter (Android + SMS/USSD/IVR)
+* Kiosk Edge Node (offline server with SQLite + optional LoRa)
+* Backend (FastAPI / Django REST) with PostGIS & TimescaleDB or InfluxDB
+* Object store (S3) for media; hashed artifacts stored on ledger
+* Permissioned ledger (lightweight — e.g., Hyperledger Fabric minimal, or custom hash store)
+* Decision engine (Python optimizer + ML models)
+* Dashboard (React + Leaflet)
+
+## 4. Functional modules & responsibilities
+
+### 4.1 Mobile Reporter
+
+* Submit reports: structured forms, photos, short voice notes, categories
+* Offline queue; sync to kiosk via Bluetooth/Wi-Fi-Direct or directly when online
+* USSD/SMS/IVR fallbacks for non-smartphone users
+* Local encryption & pseudonymous user id
+
+### 4.2 Kiosk Edge Node
+
+* Local API for mobile sync
+* Store local DB of village twin; run on-device lightweight image classifier
+* Manage LoRa sensor collection & schedule sync windows
+* Periodic forward sync to central backend when connectivity available
+
+### 4.3 Backend API
+
+* Receive and validate reports, persist artifacts, compute Adarsh-Score updates
+* Expose endpoints for dashboard, mobile, and kiosk
+* Manage users, roles, and district-level configuration
+
+### 4.4 Time-series & Geo DB
+
+* Store metrics per village over time (attendance, water supply, electrification uptime)
+* Store geo-boundaries, assets, and project milestone timeline
+
+### 4.5 Object store & Hashing
+
+* Store media in S3-compatible storage; compute SHA-256 hash for each artifact
+* Store artifact hash on permissioned ledger with metadata (timestamp, village_id, event)
+
+### 4.6 Decision Engine
+
+* Compute Adarsh-Score using weighted component scores
+* Run constrained optimization (ILP/MILP) to propose intervention bundles
+* Provide "what-if" simulations for dashboard
+
+### 4.7 Verification Layer
+
+* Edge ML flags suspicious media
+* Drone/satellite comparison jobs create additional hashed proofs
+* Human-in-loop queue for final verification
+
+### 4.8 Dashboard & Portal
+
+* Map-based village browser with time slider
+* Project tracker & immutable evidence viewer (showing photos + hash summary)
